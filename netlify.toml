@@ -1,0 +1,9 @@
+[build]
+  base = "/"
+  publish = "site"
+  command = "python3 tools/build_full.py"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

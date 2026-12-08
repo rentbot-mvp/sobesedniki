@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Собеседник: книги кратко</title>
+<meta name="claude:search" content="Мобильное приложение с краткими саммари важных нон-фикшн книг, чтобы стать интересным собеседником. Пользователь проходит тест из шести вопросов и получает персональный план чтения в виде книжной полки, читает ключевые идеи, темы для разговора и вопросы для собеседника, отмечает прочитанное и может слушать текст. Похоже на сервисы саммари вроде kitUP, Blinkist или Smart Reading.">
+<meta name="theme-color" content="#7b1e3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Собеседник">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Onest:wght@400;500;600;700&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap">
+<style>
+/* VOICE everyday: a pocket library you open on the way to dinner
+   IDEA a personal bookshelf with library cards: each book a coloured spine, each summary a card
+   PICTURE the shelf of your plan, spines light up as you read
+   COLOUR white paper, wine-red leather band, ink, marigold accent for progress
+   TYPE Unbounded for titles, Onest for UI, Literata for reading
+   LAYOUT phone-first single column; at 900px+ shelf left, plan right */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141012);--ink:light-dark(#1b1416,#f3ecee);--mute:light-dark(#6f6266,#a99da1);--line:light-dark(#eadfe2,#2e2629);--card:light-dark(#faf5f6,#1d171a);--wine:light-dark(#7b1e3a,#5c1229);--wine2:light-dark(#5e1229,#3f0b1b);--gold:#ffb000;--blue:light-dark(#2a4bd7,#7f97ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:Unbounded,Onest,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0;text-wrap:balance}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(16px,4vw)}
+.btn{min-height:48px;border:0;border-radius:14px;padding:12px 20px;font-weight:600;background:var(--wine);color:#fff}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:#1b1416}
+.muted{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--wine);color:#fff}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+.logo{font-family:Unbounded,sans-serif;font-weight:700;font-size:18px;letter-spacing:-.02em}
+.streak{font-size:14px;background:rgba(255,255,255,.14);border-radius:99px;padding:6px 12px;white-space:nowrap}
+</style>
+<header class="top"><div class="wrap"><div class="logo">Собеседник</div><div class="streak" id="streak">0 дней подряд</div></div></header>
+
+<style>
+.view{display:none}.view.on{display:block}
+.hero{background:linear-gradient(var(--wine),var(--wine2));color:#fff;padding:22px 0 26px}
+.hero h1{font-size:clamp(26px,5vw,40px)}
+.hero p{margin:10px 0 0;max-width:56ch;opacity:.9}
+.grid{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.grid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.shelf{margin-top:18px;background:rgba(0,0,0,.18);border-radius:18px;padding:16px 14px 0}
+.spines{display:flex;align-items:flex-end;gap:5px;height:190px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:0}
+.spine{flex:none;scroll-snap-align:start;width:40px;border-radius:5px 5px 0 0;border:0;padding:10px 0;color:#fff;writing-mode:vertical-rl;transform:rotate(180deg);font:600 13px/1 Onest,sans-serif;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.42;box-shadow:inset -6px 0 0 rgba(0,0,0,.18),inset 3px 0 0 rgba(255,255,255,.16);transition:opacity .4s,transform .2s}
+.spine.done{opacity:1}
+.spine.next{opacity:1;outline:3px solid var(--gold);outline-offset:-3px}
+.plank{height:14px;background:var(--gold);border-radius:0 0 6px 6px;margin:0 -14px}
+.legend{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:12px 2px 14px;opacity:.9;flex-wrap:wrap}
+.meter{height:8px;background:rgba(255,255,255,.2);border-radius:9px;overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;background:var(--gold)}
+.next{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-top:22px}
+.next h3{font-size:19px;margin:2px 0 6px}
+.sec h2{font-size:22px;margin:28px 0 12px}
+.fact{background:var(--card);border-left:0;border-radius:18px;padding:18px;border:1px solid var(--line)}
+.fact p{font-family:Literata,serif;font-size:18px;line-height:1.5;margin:6px 0 10px}
+.plan{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.plan li button{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;background:none;border:1px solid var(--line);border-radius:14px;padding:10px 12px;min-height:56px}
+.tick{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;font-weight:700}
+.done .tick{background:var(--gold);border-color:var(--gold);color:#1b1416}
+.plan small{display:block;color:var(--mute);font-size:13px}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:18px;padding:22px;text-align:left}
+</style>
+<main>
+<section class="view on" id="v-home">
+  <div class="hero"><div class="wrap">
+    <h1 id="homeTitle">Ваша полка собеседника</h1>
+    <p id="homeSub">Пройдите тест, и мы соберём план из книг, после которых вам будет что рассказать в любой компании.</p>
+    <div class="shelf"><div class="spines" id="spines"></div><div class="plank"></div></div>
+    <div class="legend"><span id="progTxt">0 из 0 прочитано</span><span id="paceTxt"></span></div>
+    <div class="meter"><i id="progBar" style="width:0"></i></div>
+  </div></div>
+  <div class="wrap grid">
+    <div>
+      <div id="nextBox"></div>
+      <div class="sec"><h2>План чтения</h2><ul class="plan" id="planList"></ul></div>
+    </div>
+    <div class="sec">
+      <h2>На обсуждение</h2>
+      <div id="discBox"></div>
+      <h2>Факт для разговора сегодня</h2>
+      <div class="fact" id="factBox"></div>
+      <h2>Профиль</h2>
+      <div class="fact" id="profileBox"></div>
+    </div>
+  </div>
+</section>
+
+<style>
+.lib-head{padding:22px 0 10px}
+.lib-head h1{font-size:clamp(26px,4vw,34px)}
+.search{width:100%;margin-top:14px;min-height:48px;font:16px Onest,sans-serif;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:14px;padding:10px 14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 6px}
+.chip{flex:none;border:1px solid var(--line);background:none;border-radius:99px;padding:8px 14px;min-height:40px;font-size:14px;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.books{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));padding:10px 0 20px}
+.bk{background:none;border:0;padding:0;text-align:left}
+.bk .t{font-weight:600;font-size:15px;line-height:1.3;margin-top:8px}
+.bk .a{font-size:13px;color:var(--mute)}
+.cover{position:relative;aspect-ratio:3/4;border-radius:6px 12px 12px 6px;padding:14px 12px 12px 18px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-shadow:inset 8px 0 0 rgba(0,0,0,.2),0 6px 14px -8px rgba(0,0,0,.5)}
+.cover::after{content:"";position:absolute;right:-30%;bottom:-20%;width:90%;aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.12)}
+.cover .ct{font-family:Unbounded,sans-serif;font-weight:700;font-size:15px;line-height:1.15;letter-spacing:-.02em;position:relative;z-index:1;overflow-wrap:break-word;hyphens:auto;margin-top:4px}
+.next .cover .ct{font-size:11px}.next .cover .ca{font-size:11px}
+.cover .ca{font-size:12px;opacity:.85;position:relative;z-index:1}
+.cover .cm{position:relative;align-self:flex-start;font-size:12px;background:rgba(0,0,0,.25);padding:2px 8px;border-radius:99px;z-index:1}
+.cover .ok{position:absolute;bottom:10px;right:10px;background:var(--gold);color:#1b1416;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;z-index:1}
+</style>
+<section class="view" id="v-lib"><div class="wrap">
+  <div class="lib-head"><h1>Библиотека</h1><p class="muted" style="margin:6px 0 0" id="libSub">Нон-фикшн и классика, по 8–25 минут каждая. Идеи, факты для разговора и вопрос, который стоит задать.</p>
+  <input class="search" id="q" type="search" placeholder="Книга, автор или тема" aria-label="Поиск"></div>
+  <div class="chips" id="chips"></div>
+  <div class="books" id="books"></div>
+</div></section>
+
+<style>
+.bv-top{padding:18px 0 22px;color:#fff}
+.bv-grid{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:end}
+@media(min-width:700px){.bv-grid{grid-template-columns:170px minmax(0,1fr)}}
+.bv-top h1{font-size:clamp(22px,4vw,34px)}
+.back{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:12px;padding:8px 14px;min-height:40px;margin-bottom:16px}
+.meta{font-size:14px;opacity:.9;margin-top:8px}
+.hook{font-family:Literata,serif;font-size:18px;margin:10px 0 0;opacity:.95}
+.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.read{max-width:720px}
+.read h2{font-size:20px;margin:30px 0 12px}
+.ideas{padding-left:22px;margin:0;font-family:Literata,serif;font-size:17px;line-height:1.6}
+.ideas li{margin-bottom:12px;padding-left:4px}
+.talk{display:grid;gap:10px}
+.talk div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.ask{background:var(--ink);color:var(--bg);border-radius:18px;padding:20px;font-family:Literata,serif;font-size:19px;line-height:1.45}
+.copy{margin-top:12px;background:none;border:1px solid currentColor;color:inherit;border-radius:12px;padding:8px 14px;min-height:40px;font-size:14px}
+.note{font-size:13px;color:var(--mute);margin:26px 0}
+</style>
+<section class="view" id="v-book"><div id="bookTop"></div><div class="wrap"><div class="read" id="bookBody"></div></div></section>
+
+<style>
+.quiz{max-width:640px;margin:0 auto;padding:22px max(16px,4vw)}
+.qbar{height:6px;background:var(--line);border-radius:9px;overflow:hidden}.qbar i{display:block;height:100%;background:var(--wine);transition:width .3s}
+.qstep{font-size:14px;color:var(--mute);margin:14px 0 6px;display:flex;justify-content:space-between}
+.quiz h1{font-size:clamp(22px,4.4vw,30px)}
+.quiz .hint{color:var(--mute);margin:8px 0 18px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:12px;align-items:center;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px;min-height:60px}
+.opt b{display:block;font-weight:600}.opt span{font-size:14px;color:var(--mute)}
+.opt.on{border-color:var(--wine);background:color-mix(in srgb,var(--wine) 10%,var(--card))}
+.qnav{display:flex;gap:10px;justify-content:space-between;margin-top:18px}
+.loading{text-align:center;padding:60px 0}
+.ring{width:120px;height:120px;margin:0 auto 22px;border-radius:50%;border:10px solid var(--line);border-top-color:var(--wine);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lstep{color:var(--mute);margin:6px 0}.lstep.ok{color:var(--ink)}
+.arch{background:linear-gradient(var(--wine),var(--wine2));color:#fff;border-radius:20px;padding:22px}
+.arch h1{font-size:clamp(26px,5vw,36px);margin:4px 0 8px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.tags span{background:rgba(255,255,255,.16);border-radius:99px;padding:4px 10px;font-size:13px}
+</style>
+<section class="view" id="v-quiz"><div class="quiz" id="quizBox"></div></section>
+</main>
+
+<style>
+.tabbar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0);z-index:5}
+.tabbar button{background:none;border:0;min-height:62px;font-size:13px;font-weight:600;color:var(--mute);display:grid;place-items:center;gap:2px;padding:6px}
+.tabbar button.on{color:var(--wine)}
+:root[data-theme=dark] .tabbar button.on{color:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .tabbar button.on{color:var(--gold)}}
+.tabbar svg{width:22px;height:22px}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:6;max-width:90vw}
+.toast.on{opacity:1}
+</style>
+<nav class="tabbar">
+  <button data-tab="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V6M9 20V4M14 20V8l4-1 2 13"/><path d="M2 20h20"/></svg>Полка</button>
+  <button data-tab="lib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg>Библиотека</button>
+  <button data-tab="quiz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.1"/></svg>Тест</button>
+</nav>
+<style>
+.player{position:fixed;left:0;right:0;bottom:62px;margin-bottom:env(safe-area-inset-bottom,0);background:var(--wine);color:#fff;z-index:5;display:none}
+.player.on{display:block}
+.player .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;min-height:64px}
+.pt{font-size:14px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pt small{display:block;opacity:.8;font-size:13px}
+.pc{display:flex;gap:6px;align-items:center}
+.pc{gap:4px!important}.pc button{background:rgba(255,255,255,.16);border:0;color:#fff;border-radius:12px;min-width:40px;height:44px;font-weight:700;font-size:14px;padding:0 6px}
+.pc button.big{background:var(--gold);color:#1b1416;min-width:52px}
+.pbar{height:3px;background:rgba(255,255,255,.2)}.pbar i{display:block;height:100%;background:var(--gold);transition:width .3s}
+body.playing{padding-bottom:150px}
+.speaking{background:color-mix(in srgb,var(--gold) 28%,transparent);border-radius:8px;transition:background .3s}
+.fullhead{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:24px}
+.fullhead h2{margin:0 0 6px}
+.toc{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.toc a{font-size:13px;color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:6px 10px;background:var(--bg)}
+.fh{font-size:19px;margin:30px 0 10px;scroll-margin-top:80px}
+.fp{font-family:Literata,serif;font-size:17px;line-height:1.65;margin:0 0 14px;padding:2px 4px;scroll-margin-top:80px}
+.soon{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 14px;color:var(--mute);font-size:14px;margin-top:22px}
+.disc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.disc p{margin:0 0 12px}
+.disc .row{display:flex;gap:8px;flex-wrap:wrap}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.links a{color:var(--ink);text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:44px;display:inline-flex;align-items:center;background:var(--card)}
+.vsel{width:100%;min-height:48px;font:16px Onest,sans-serif;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px;margin-top:8px}
+.dlist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dlist li{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.dlist b{font-weight:600;font-size:15px}
+.dlist a{font-size:14px;white-space:nowrap;color:var(--wine);font-weight:600}
+:root[data-theme=dark] .dlist a{color:var(--gold)}
+.sync textarea{width:100%;min-height:80px;font:14px/1.4 ui-monospace,monospace;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:10px;margin:10px 0}
+.sync .row{display:flex;gap:8px;flex-wrap:wrap}
+</style>
+<div class="player" id="player" aria-label="Аудиоплеер"><div class="pbar"><i id="pBar"></i></div><div class="wrap"><button class="pt" data-popen style="background:none;border:0;color:#fff;text-align:left;padding:0"><span id="pTitle"></span><small id="pSub"></small></button><div class="pc"><button data-pprev aria-label="Назад">‹‹</button><button class="big" data-ptoggle id="pToggle" aria-label="Пауза">❚❚</button><button data-pnext aria-label="Вперёд">››</button><button data-prate id="pRate" aria-label="Скорость">1×</button><button data-pclose aria-label="Закрыть">✕</button></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="books.js"></script>
+<script src="full.js"></script>
+<script>
+{
+const CATS={com:["Общение","#7b1e3a"],mind:["Мышление","#2a4bd7"],hist:["История","#a4540e"],sci:["Наука","#0d6c78"],money:["Деньги и экономика","#3d3a8f"],phil:["Философия","#4b4448"],art:["Искусство","#b02f69"],tech:["Технологии","#1f2b45"],lit:["Классика","#5a2d82"]};
+const B=window.BOOKS||[];
+const FULL=window.FULL||{};const WPM=130;
+B.forEach(b=>{if(FULL[b.id]){b.f=FULL[b.id];const w=b.f.reduce((s,[h,p])=>s+(h+" "+p.join(" ")).split(/\s+/).length,0);b.m=Math.max(1,Math.round(w/WPM))}});
+const byId=Object.fromEntries(B.map(b=>[b.id,b]));
+
+const QS=[
+{k:"goal",t:"Где вы хотите блистать в разговоре?",h:"Выберите главное.",o:[["biz","Деловые ужины и переговоры","Партнёры, клиенты, инвесторы"],["friends","Дружеские компании","Застолья, вечеринки, поездки"],["dates","Новые знакомства","Свидания, первые встречи"],["network","Конференции и нетворкинг","Короткие разговоры с незнакомцами"],["family","Семья и близкие","Глубокие разговоры за столом"]]},
+{k:"pain",t:"Что сейчас даётся труднее всего?",h:"Честный ответ сделает план точнее.",o:[["start","Начать разговор","Не знаю, с чего зайти"],["keep","Поддержать тему","Разговор быстро затухает"],["story","Рассказать интересно","Знаю много, но рассказываю скучно"],["persuade","Убедить и отстоять позицию","Проигрываю в спорах"],["listen","Слушать и располагать","Говорю больше, чем слушаю"]]},
+{k:"topics",t:"Какие темы вас притягивают?",h:"Можно выбрать несколько.",multi:1,o:[["hist","История","Империи, цивилизации, повороты"],["sci","Наука","Вселенная, эволюция, мозг"],["money","Деньги и экономика","Почему одни богаче других"],["mind","Психология и мышление","Как мы принимаем решения"],["phil","Философия","Смысл, спокойствие, свобода"],["art","Искусство","Картины, музыка, образы"],["lit","Классическая литература","Толстой, Достоевский, Шекспир"],["tech","Технологии и будущее","ИИ, стартапы, завтрашний мир"]]},
+{k:"crowd",t:"Кто чаще всего вокруг вас?",h:"Подберём темы, которые зайдут именно им.",o:[["eng","Инженеры и технари","Любят факты и механизмы"],["biz","Предприниматели","Говорят о деньгах и росте"],["creative","Творческие люди","Ценят образы и смыслы"],["mixed","Очень разные люди","Нужно уметь всё понемногу"]]},
+{k:"time",t:"Сколько времени в день готовы уделять?",h:"Одно саммари — 10–20 минут.",o:[["10","10 минут","Лёгкий темп"],["15","15 минут","Оптимально"],["30","30 минут и больше","Интенсив"]]},
+{k:"habit",t:"Сколько книг вы прочли за последний год?",h:"Это влияет на длину первого плана.",o:[["0","Ни одной","Начнём с самого сильного"],["few","1–5","Немного, но регулярно"],["many","Больше пяти","Можно смелее"]]}
+];
+const GOAL={biz:{money:3,tech:2,mind:2,com:2},friends:{hist:2,sci:2,mind:2,art:1,lit:1},dates:{phil:2,art:2,mind:2,com:2,lit:2},network:{tech:3,money:2,com:2},family:{hist:2,sci:2,phil:2,lit:2}};
+const CROWD={eng:{sci:3,tech:3},biz:{money:3,tech:2,mind:1},creative:{art:3,phil:2,hist:1,lit:3},mixed:{hist:2,mind:2,sci:1,lit:1}};
+const ARCH={com:["Переговорщик","Вы сильны в людях. Добавим техники, которые делают разговор лёгким и убедительным."],mind:["Аналитик","Вам интересно, как устроено мышление. Это лучший материал для споров и неожиданных выводов."],hist:["Рассказчик","Вы любите сюжеты. История даёт бесконечный запас баек, которые слушают затаив дыхание."],sci:["Эрудит","Вы цените факты о мире. Научные истории — универсальная тема для любой компании."],money:["Стратег","Вас занимают деньги и стимулы. Такие разговоры особенно ценят в деловой среде."],phil:["Философ","Вас тянет к глубоким вопросам. С вами разговор переходит от светской болтовни к настоящему."],art:["Эстет","Вы замечаете образы и смыслы. Об искусстве можно говорить с кем угодно, если знать, куда смотреть."],tech:["Визионер","Вы смотрите в будущее. Разговоры об ИИ и стартапах сейчас нужны везде."],lit:["Книжник","Вы цените большие истории. Классика — общий язык, на котором говорят люди разных профессий и поколений."]};
+
+let st={ans:{},plan:[],read:{},days:[],arch:null,disc:{}};
+try{const s=JSON.parse(localStorage.getItem("sobesednik")||"null");if(s)st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem("sobesednik",JSON.stringify(st))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const plural=(n,a,b,c)=>{const m=n%10,h=n%100;return n+" "+(m==1&&h!=11?a:m>=2&&m<=4&&(h<12||h>14)?b:c)};
+let toastT;const toast=t=>{const el=$("toast");el.textContent=t;el.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove("on"),2200)};
+
+function streak(){const set=new Set(st.days);let n=0;const d=new Date();if(!set.has(today()))d.setDate(d.getDate()-1);
+ for(;;){const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");if(set.has(k)){n++;d.setDate(d.getDate()-1)}else break}return n}
+
+function cover(b,big){const c=CATS[b.c][1];return `<div class="cover" style="background:${c}"><div><span class="cm">${b.m} мин</span><div class="ct" style="${big?"font-size:17px":""}">${esc(b.t)}</div></div><div class="ca">${esc(b.a)}</div>${st.read[b.id]?'<span class="ok" aria-label="Прочитано">✓</span>':""}</div>`}
+
+let prev="home";
+function show(v){if(v!="book")prev=v;document.querySelectorAll(".view").forEach(x=>x.classList.toggle("on",x.id=="v-"+v));
+ document.querySelectorAll(".tabbar button").forEach(b=>b.classList.toggle("on",b.dataset.tab==(v=="book"?"lib":v)));window.scrollTo(0,0)}
+
+function renderHome(){
+ const plan=st.plan.length?st.plan:["carnegie","sapiens","kahneman","rosling","housel","gallo","hawking"];
+ const has=st.plan.length>0,done=plan.filter(id=>st.read[id]).length,nx=plan.find(id=>!st.read[id]);
+ $("spines").innerHTML=plan.map(id=>{const b=byId[id];const h=150+((b.t.length*7)%40);return `<button class="spine ${st.read[id]?"done":""} ${id==nx&&has?"next":""}" style="height:${h}px;background:${CATS[b.c][1]}" data-open="${id}" aria-label="${esc(b.t)}">${esc(b.a.split(",")[0])}</button>`}).join("");
+ $("homeTitle").textContent=has?(st.arch?"Ваш план: "+ARCH[st.arch][0]:"Ваша полка собеседника"):"Ваша полка собеседника";
+ $("homeSub").textContent=has?"Каждая прочитанная книга загорается на полке. Жёлтая рамка — следующая.":"Это пример полки. Пройдите тест из шести вопросов, и мы соберём план под ваши компании и темы.";
+ $("progTxt").textContent=has?`Прочитано ${done} из ${plan.length}`:"Пример плана из 7 книг";
+ const daily=+(st.ans.time||15),left=plan.filter(id=>!st.read[id]).reduce((s,id)=>s+byId[id].m,0);
+ $("paceTxt").textContent=has?(left?`осталось ≈ ${plural(Math.max(1,Math.ceil(left/daily)),"день","дня","дней")} по ${daily} мин`:"план выполнен"):"";
+ $("progBar").style.width=(has?done/plan.length*100:0)+"%";
+ if(!has)$("nextBox").innerHTML=`<div class="empty" style="margin-top:22px"><h3 style="font-size:20px">Подберём книги под вас</h3><p class="muted">Шесть вопросов о том, где и с кем вы разговариваете, и какие темы вам близки. Займёт пару минут.</p><button class="btn" data-go="quiz">Пройти тест</button></div>`;
+ else if(nx){const b=byId[nx];$("nextBox").innerHTML=`<div class="next"><div>${cover(b)}</div><div><div class="muted" style="font-size:14px">Следующая книга · ${b.m} мин</div><h3>${esc(b.t)}</h3><div class="muted" style="font-size:14px;margin-bottom:10px">${esc(b.a)}</div><button class="btn" data-open="${b.id}">Читать</button></div></div>`}
+ else $("nextBox").innerHTML=`<div class="empty" style="margin-top:22px"><h3 style="font-size:20px">План пройден</h3><p class="muted">Пройдите тест ещё раз с новыми темами или выберите книгу в библиотеке.</p><button class="btn" data-go="quiz">Новый план</button></div>`;
+ $("planList").innerHTML=plan.map((id,n)=>{const b=byId[id];return `<li class="${st.read[id]?"done":""}"><button data-open="${id}"><span class="tick">${st.read[id]?"✓":n+1}</span><span><b style="font-weight:600">${esc(b.t)}</b><small>${esc(b.a)} · ${CATS[b.c][0]}</small></span><span class="muted" style="font-size:13px;white-space:nowrap">${b.m} мин</span></button></li>`}).join("");
+ const pool=B.flatMap(b=>b.k.map(k=>[b,k])),f=pool[(new Date().getDate()*7+new Date().getMonth()*31)%pool.length];
+ $("factBox").innerHTML=`<p>${esc(f[1])}</p><button class="btn alt" data-open="${f[0].id}">Из книги «${esc(f[0].t)}»</button>`;
+ $("profileBox").innerHTML=st.arch?`<h3 style="font-size:20px">${ARCH[st.arch][0]}</h3><p class="muted" style="margin:8px 0 14px">${ARCH[st.arch][1]}</p><button class="btn alt" data-go="quiz">Пройти тест заново</button>`:`<p class="muted" style="margin:0 0 14px">Профиль появится после теста: мы определим ваш стиль собеседника и подберём книги, которые его усилят.</p><button class="btn alt" data-go="quiz">Узнать свой профиль</button>`;
+ $("profileBox").insertAdjacentHTML("beforeend",`<div class="sync"><h3 style="font-size:17px;margin:22px 0 4px">Перенос на другое устройство</h3><p class="muted" style="margin:0;font-size:14px">Скопируйте код здесь и вставьте его на телефоне или ноутбуке: план, прочитанное и серия дней перенесутся.</p><textarea id="syncCode" aria-label="Код прогресса" placeholder="Вставьте код с другого устройства"></textarea><div class="row"><button class="btn alt" data-export>Скопировать мой код</button><button class="btn alt" data-import>Загрузить код</button></div></div>`);
+ const ds=Object.keys(st.disc||{}).filter(id=>byId[id]);
+ $("discBox").innerHTML=ds.length?`<ul class="dlist">${ds.map(id=>`<li><button data-open="${id}" style="background:none;border:0;padding:0;text-align:left"><b>${esc(byId[id].t)}</b></button><a href="${claudeLink(byId[id])}" target="_blank" rel="noopener">Обсудить с ИИ</a></li>`).join("")}</ul>`:`<div class="empty" style="padding:16px"><p class="muted" style="margin:0">Откладывайте сюда книги, которые хочется разобрать: кнопка «Отложить на обсуждение» есть на странице каждой книги.</p></div>`;
+ $("profileBox").insertAdjacentHTML("beforeend",`<h3 style="font-size:17px;margin:22px 0 4px">Голос диктора</h3><p class="muted" style="margin:0;font-size:14px">Нейроголоса работают прямо на телефоне. При первом запуске голос загружается один раз (около 60 МБ), дальше работает без интернета.</p><select class="vsel" id="vsel" aria-label="Голос диктора">${VOICES.map(([v,n])=>`<option value="${v}" ${getVoice()==v?"selected":""}>${n}</option>`).join("")}</select>`);
+ const s=streak();$("streak").textContent=plural(s,"день","дня","дней")+" подряд";
+}
+
+let cat="all";
+function renderLib(){
+ $("chips").innerHTML=[["all","Все"]].concat(Object.entries(CATS).map(([k,v])=>[k,v[0]])).map(([k,n])=>`<button class="chip ${cat==k?"on":""}" data-cat="${k}">${n}</button>`).join("");
+ const q=$("q").value.trim().toLowerCase();
+ const list=B.filter(b=>(cat=="all"||b.c==cat)&&(!q||(b.t+" "+b.a+" "+CATS[b.c][0]+" "+b.h).toLowerCase().includes(q)));
+ $("books").innerHTML=list.length?list.map(b=>`<button class="bk" data-open="${b.id}">${cover(b)}<div class="t">${esc(b.t)}</div><div class="a">${esc(b.a)}</div></button>`).join(""):`<p class="muted">Ничего не нашлось. Попробуйте другое слово.</p>`;
+}
+
+function openBook(id){const b=byId[id];if(!b)return;const c=CATS[b.c][1];
+ $("bookTop").innerHTML=`<div class="bv-top" style="background:${c}"><div class="wrap"><button class="back" data-back>← Назад</button><div class="bv-grid"><div>${cover(b,1)}</div><div><div class="meta">${CATS[b.c][0]} · ${esc(b.y)} · ${b.m} мин</div><h1>${esc(b.t)}</h1><div class="meta">${esc(b.a)}</div></div></div><p class="hook" id="sp-h">${esc(b.h)}</p><div class="acts"><button class="btn alt" data-say="${b.id}" style="background:#fff;color:#1b1416;border:0">▶ Слушать · ${b.m} мин</button><button class="btn gold" data-done="${b.id}">${st.read[b.id]?"Прочитано ✓":"Отметить прочитанным"}</button><button class="btn alt" data-disc="${b.id}" style="background:rgba(255,255,255,.16);color:#fff;border:0">${(st.disc||{})[b.id]?"В списке обсуждения ✓":"Отложить на обсуждение"}</button></div></div></div>`;
+ const lit=b.c=="lit";
+ const full=b.f?`<div class="fullhead"><h2>Полная выжимка</h2><p class="muted">≈ ${b.m} мин слушать в обычном темпе. После неё вы будете знать содержание книги достаточно, чтобы свободно её обсуждать.</p><nav class="toc">${b.f.map(([h],i)=>`<a href="#sp-f${i}h" data-jump="sp-f${i}h">${esc(h)}</a>`).join("")}</nav></div>${b.f.map(([h,ps],i)=>`<h3 class="fh" id="sp-f${i}h">${esc(h)}</h3>${ps.map((p,j)=>`<p class="fp" id="sp-f${i}-${j}">${esc(p)}</p>`).join("")}`).join("")}`:`<p class="soon">Полная выжимка этой книги готовится. Пока здесь короткая версия.</p>`;
+ const q=encodeURIComponent(b.t+" "+b.a.split(",")[0]);
+ const links=[["ЛитРес",`https://www.litres.ru/search/?q=${q}`],["MyBook",`https://mybook.ru/search/?q=${q}`]].concat(lit?[["Викитека — текст бесплатно",`https://ru.wikisource.org/w/index.php?search=${q}`]]:[]);
+ $("bookBody").innerHTML=`${full}<h2>${b.f?"Коротко: главное":(lit?"Сюжет и смысл":"Главные идеи")}</h2><ol class="ideas">${b.i.map((x,n)=>`<li id="sp-i${n}">${esc(x)}</li>`).join("")}</ol><h2>Что рассказать за столом</h2><div class="talk">${b.k.map((x,n)=>`<div id="sp-k${n}">${esc(x)}</div>`).join("")}</div><h2>Спросите собеседника</h2><div class="ask"><span id="sp-q">${esc(b.q)}</span><br><button class="copy" data-copy="${b.id}">Скопировать вопрос</button></div><h2>Обсудить</h2><div class="disc"><p>Разберите книгу в диалоге: ИИ задаст вопросы, поспорит и проверит, что вы унесли из неё главное.</p><div class="row"><a class="btn" href="${claudeLink(b)}" target="_blank" rel="noopener">Обсудить с ИИ</a><button class="btn alt" data-disc="${b.id}">${(st.disc||{})[b.id]?"Убрать из обсуждения":"Отложить на обсуждение"}</button></div><p class="muted" style="font-size:14px;margin:10px 0 0">Скоро: клуб, где книгу можно обсудить с живыми людьми.</p></div><h2>Полная версия</h2><div class="links">${links.map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join("")}</div><p class="note">${lit?"Пересказ написан своими словами. Он даёт полное знание сюжета и идей, но язык классики пересказать нельзя: если захочется, полный текст и аудиокнигу можно найти по ссылкам выше.":"Выжимка написана своими словами по идеям книги. Полную книгу и аудиоверсию можно найти по ссылкам выше."}</p>`;
+ show("book");P.ui()}
+
+let qi=0,tmp={};
+function renderQuiz(){const box=$("quizBox");
+ if(qi>=QS.length){return finish()}
+ const Q=QS[qi],sel=tmp[Q.k]||(Q.multi?[]:null);
+ box.innerHTML=`<div class="qbar"><i style="width:${(qi+1)/QS.length*100}%"></i></div><div class="qstep"><span>Вопрос ${qi+1} из ${QS.length}</span><span>${Q.multi?"несколько ответов":""}</span></div><h1>${Q.t}</h1><p class="hint">${Q.h}</p><div class="opts">${Q.o.map(([v,b,s])=>`<button class="opt ${Q.multi?sel.includes(v)&&"on":sel==v?"on":""}" data-opt="${v}" aria-pressed="${Q.multi?sel.includes(v):sel==v}"><span><b>${b}</b><span>${s}</span></span></button>`).join("")}</div><div class="qnav"><button class="btn alt" data-qback ${qi?"":"style=visibility:hidden"}>Назад</button>${Q.multi?`<button class="btn" data-qnext ${sel.length?"":"disabled style=opacity:.5"}>Далее</button>`:""}</div>`}
+
+function finish(){const box=$("quizBox");const steps=["Анализируем ваши компании","Подбираем темы","Собираем полку"];
+ box.innerHTML=`<div class="loading"><div class="ring"></div><h1 style="font-size:24px;margin-bottom:14px">Собираем ваш план</h1>${steps.map((s,i)=>`<p class="lstep" id="ls${i}">${s}</p>`).join("")}</div>`;
+ steps.forEach((s,i)=>setTimeout(()=>{const e=$("ls"+i);if(e){e.classList.add("ok");e.textContent="✓ "+s}},350*(i+1)));
+ setTimeout(build,1400)}
+
+function build(){const a=tmp,w={};Object.keys(CATS).forEach(k=>w[k]=0);
+ Object.entries(GOAL[a.goal]||{}).forEach(([k,v])=>w[k]+=v);Object.entries(CROWD[a.crowd]||{}).forEach(([k,v])=>w[k]+=v);(a.topics||[]).forEach(k=>w[k]+=4);
+ const sc=b=>w[b.c]+(b.s.includes(a.pain)?3:0)+(b.s[0]==a.pain?1:0);
+ const n={"10":5,"15":7,"30":10}[a.time]+(a.habit=="0"?-1:a.habit=="many"?1:0);
+ const com=B.filter(b=>b.c=="com").sort((x,y)=>sc(y)-sc(x)).slice(0,2);
+ const ranked=B.filter(b=>!com.includes(b)).sort((x,y)=>sc(y)-sc(x)||B.indexOf(x)-B.indexOf(y)),cap=n>=9?3:2,cnt={},rest=[];
+ for(const b of ranked){if(rest.length>=n-2)break;if((cnt[b.c]||0)<cap){rest.push(b);cnt[b.c]=(cnt[b.c]||0)+1}}
+ for(const b of ranked){if(rest.length>=n-2)break;if(!rest.includes(b))rest.push(b)}
+ const pick=[com[0],...rest.slice(0,1),com[1],...rest.slice(1)];
+ const topCat=Object.entries(w).filter(([k])=>k!="com").sort((x,y)=>y[1]-x[1])[0][0];
+ st.ans=a;st.plan=pick.map(b=>b.id);st.arch=(a.pain=="persuade"||a.goal=="biz"&&a.pain=="listen")?"com":topCat;save();
+ const [an,ad]=ARCH[st.arch],mins=pick.reduce((s,b)=>s+b.m,0),days=Math.ceil(mins/+a.time);
+ $("quizBox").innerHTML=`<div class="arch"><div style="opacity:.85;font-size:14px">Ваш стиль собеседника</div><h1>${an}</h1><p style="margin:0">${ad}</p><div class="tags">${(a.topics||[]).map(k=>`<span>${CATS[k][0]}</span>`).join("")}<span>${a.time} мин в день</span></div></div><h2 style="font-size:20px;margin:24px 0 6px">План: ${plural(pick.length,"книга","книги","книг")} за ≈ ${plural(days,"день","дня","дней")}</h2><p class="muted" style="margin:0 0 14px">Две книги прокачивают навык общения, остальные дают темы для разговора.</p><ul class="plan">${pick.map((b,i)=>`<li><button data-open="${b.id}"><span class="tick">${i+1}</span><span><b style="font-weight:600">${esc(b.t)}</b><small>${esc(b.a)} · ${CATS[b.c][0]}</small></span><span class="muted" style="font-size:13px;white-space:nowrap">${b.m} мин</span></button></li>`).join("")}</ul><div class="qnav"><button class="btn alt" data-restart>Пройти заново</button><button class="btn" data-go="home">На полку</button></div>`;
+ renderHome()}
+
+const S=window.speechSynthesis;let voice=null;
+const pickVoice=()=>{try{const v=S.getVoices().filter(x=>/^ru/i.test(x.lang));voice=v.find(x=>/Milena|Google|Natural|Svetlana|Dariya|Yuri/i.test(x.name))||v[0]||null}catch(e){}};
+try{pickVoice();S.onvoiceschanged=pickVoice}catch(e){}
+const VOICES=[["ru_RU-irina-medium","Ирина (нейро)"],["ru_RU-dmitri-medium","Дмитрий (нейро)"],["ru_RU-denis-medium","Денис (нейро)"],["ru_RU-ruslan-medium","Руслан (нейро)"],["system","Голос устройства"]];
+const getVoice=()=>{try{return localStorage.getItem("sob-voice")||VOICES[0][0]}catch(e){return VOICES[0][0]}};
+let ttsMod=null,ttsFail=false;
+const loadTTS=async()=>{if(!ttsMod)ttsMod=await import("https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm");return ttsMod};
+const AU=new Audio();AU.preload="auto";try{AU.preservesPitch=true}catch(e){}
+const RATES=[1,1.15,1.3,1.5,1.75,2,0.85];
+const chunkText=t=>{const out=[];let cur="";for(const s of t.match(/[^.!?…]+[.!?…»"]*\s*/g)||[t]){if((cur+s).length>320&&cur){out.push(cur.trim());cur=""}cur+=s}if(cur.trim())out.push(cur.trim());return out};
+const P={id:null,ch:[],i:0,on:false,r:+(localStorage.getItem("sob-rate")||1)||1,gen:0,cache:{},queue:Promise.resolve(),status:"",
+ start(id){const b=byId[id];
+  if(this.id==id&&this.ch.length){this.toggle();return}
+  this.stopAll();const lit=b.c=="lit",ch=[];
+  const add=(el,t)=>chunkText(t).forEach(x=>ch.push([el,x]));
+  add("sp-h",b.t+". "+b.a+". "+b.h);
+  if(b.f)b.f.forEach(([h,ps],i)=>{add(`sp-f${i}h`,h+".");ps.forEach((p,j)=>add(`sp-f${i}-${j}`,p))});
+  b.i.forEach((x,n)=>add("sp-i"+n,(n?"":(b.f?"Коротко о главном. ":lit?"Сюжет и смысл. ":"Главные идеи. "))+x));
+  b.k.forEach((x,n)=>add("sp-k"+n,(n?"":"Что рассказать за столом. ")+x));
+  add("sp-q","Спросите собеседника. "+b.q);
+  this.ch=ch;this.cache={};this.id=id;this.i=0;this.play()},
+ neuro(){return getVoice()!="system"&&!ttsFail},
+ synth(i){if(i<0||i>=this.ch.length)return null;if(this.cache[i])return this.cache[i];
+  const v=getVoice(),txt=this.ch[i][1];
+  this.cache[i]=this.queue=this.queue.then(async()=>{const t=await loadTTS();const wav=await t.predict({text:txt,voiceId:v},p=>{if(p&&p.total){this.status=`Загружаю голос ${Math.round(p.loaded*100/p.total)}%`;this.ui()}});this.status="";return URL.createObjectURL(wav)});
+  this.cache[i].catch(()=>{});return this.cache[i]},
+ async play(){this.on=true;this.gen++;const g=this.gen;try{S.cancel()}catch(e){}AU.pause();
+  if(this.i>=this.ch.length){this.on=false;this.i=0;this.ui();toast("Выжимка дослушана");return}
+  this.ui();
+  if(this.neuro()){
+   try{if(!this.cache[this.i]){this.status=this.status||"Готовлю голос…";this.ui()}
+    const url=await this.synth(this.i);if(g!=this.gen)return;
+    this.synth(this.i+1);this.synth(this.i+2);
+    AU.src=url;AU.playbackRate=this.r;AU.onended=()=>{if(g!=this.gen)return;this.i++;this.play()};
+    await AU.play();this.status="";this.ui();this.media()}
+   catch(e){if(g!=this.gen)return;console.warn(e);ttsFail=true;this.status="";toast("Нейроголос недоступен здесь, включаю голос устройства");this.play()}
+   return}
+  if(!S){this.on=false;this.ui();toast("Озвучка недоступна в этом браузере");return}
+  if(!voice)pickVoice();
+  const u=new SpeechSynthesisUtterance(this.ch[this.i][1]);u.lang="ru-RU";if(voice)u.voice=voice;u.rate=this.r;
+  u.onend=()=>{if(g!=this.gen)return;this.i++;this.play()};u.onerror=e=>{if(g!=this.gen||e.error=="interrupted"||e.error=="canceled")return;this.on=false;this.ui();toast("Не удалось воспроизвести звук")};
+  S.speak(u);this.ui()},
+ stopAll(){this.on=false;this.gen++;try{S.cancel()}catch(e){}AU.pause()},
+ pause(){this.stopAll();this.ui()},
+ toggle(){this.on?this.pause():this.play()},
+ skip(d){let i=this.i+d;if(d>0){const el=this.ch[this.i]&&this.ch[this.i][0];while(i<this.ch.length-1&&this.ch[i][0]==el)i++}this.i=Math.max(0,Math.min(this.ch.length-1,i));if(this.on)this.play();else this.ui()},
+ rate(){this.r=RATES[(RATES.indexOf(this.r)+1)%RATES.length];try{localStorage.setItem("sob-rate",this.r)}catch(e){}AU.playbackRate=this.r;if(this.on&&!this.neuro())this.play();this.ui()},
+ close(){this.stopAll();this.id=null;this.ch=[];this.cache={};this.ui()},
+ media(){try{if("mediaSession" in navigator){const b=byId[this.id];navigator.mediaSession.metadata=new MediaMetadata({title:b.t,artist:b.a,album:"Собеседник"});navigator.mediaSession.setActionHandler("play",()=>this.play());navigator.mediaSession.setActionHandler("pause",()=>this.pause());navigator.mediaSession.setActionHandler("nexttrack",()=>this.skip(1));navigator.mediaSession.setActionHandler("previoustrack",()=>this.skip(-1))}}catch(e){}},
+ mark(){document.querySelectorAll(".speaking").forEach(e=>e.classList.remove("speaking"));if(this.id&&this.ch[this.i]){const e=$(this.ch[this.i][0]);if(e&&$("v-book").classList.contains("on")&&document.querySelector(`[data-done="${this.id}"]`)){e.classList.add("speaking");if(this.on&&this.follow){const r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-170)e.scrollIntoView({block:"center",behavior:"smooth"})}}}},
+ follow:true,
+ ui(){const has=!!this.id;$("player").classList.toggle("on",has);document.body.classList.toggle("playing",has);if(!has){this.mark();return}
+  const b=byId[this.id],left=Math.round(this.ch.slice(this.i).reduce((s,c)=>s+c[1].split(/\s+/).length,0)/WPM/this.r);
+  $("pTitle").textContent=b.t;$("pSub").textContent=this.status||`${this.on?"Слушаете":"Пауза"} · осталось ≈ ${left} мин`;
+  $("pToggle").textContent=this.on?"❚❚":"▶";$("pToggle").setAttribute("aria-label",this.on?"Пауза":"Слушать");$("pRate").textContent=String(this.r).replace(".",",")+"×";
+  $("pBar").style.width=(this.i/this.ch.length*100)+"%";
+  const sb=document.querySelector(`[data-say="${this.id}"]`);if(sb)sb.textContent=this.on?"❚❚ Пауза":`▶ Слушать · ${b.m} мин`;this.mark()}};
+const speak=id=>P.start(id);
+const claudeLink=b=>"https://claude.ai/new?q="+encodeURIComponent(`Давай обсудим книгу «${b.t}» (${b.a}). Я познакомился с её содержанием. Веди обсуждение как сильный собеседник в книжном клубе: задавай мне по одному вопросу, спорь с моими ответами, приводи контраргументы критиков, проверь, понял ли я главные идеи, и в конце подскажи, как интересно рассказать об этой книге в компании.`);
+
+const exportCode=()=>{try{return btoa(unescape(encodeURIComponent(JSON.stringify({a:st.ans,p:st.plan,r:st.read,d:st.days,h:st.arch,x:st.disc||{}}))))}catch(e){return""}};
+const importCode=c=>{const o=JSON.parse(decodeURIComponent(escape(atob(c.trim()))));if(!o||!Array.isArray(o.p))throw 0;
+ st.ans=o.a||{};st.plan=o.p.filter(id=>byId[id]);st.read=Object.assign(st.read,o.r||{});st.days=[...new Set([...(st.days||[]),...(o.d||[])])];st.arch=o.h||st.arch;st.disc=Object.assign(st.disc||{},o.x||{});save()};
+
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+ if(d.tab){if(d.tab=="quiz"&&!$("quizBox").innerHTML){qi=0;tmp={};renderQuiz()}if(d.tab=="home")renderHome();if(d.tab=="lib")renderLib();show(d.tab)}
+ else if(d.open)openBook(d.open);
+ else if(d.go){if(d.go=="quiz"){qi=0;tmp={};renderQuiz()}else renderHome();show(d.go)}
+ else if(d.back!==undefined){try{speechSynthesis.cancel()}catch(x){}renderLib();renderHome();show(prev)}
+ else if(d.cat){cat=d.cat;renderLib()}
+ else if(d.done){const id=d.done;if(st.read[id]){delete st.read[id];toast("Отметка снята")}else{st.read[id]=today();if(!st.days.includes(today()))st.days.push(today());toast("Книга на полке загорелась")}save();openBook(id);window.scrollTo(0,0)}
+ else if(d.say)speak(d.say);
+ else if(d.copy){const q=byId[d.copy].q;navigator.clipboard?.writeText(q).then(()=>toast("Вопрос скопирован"),()=>toast("Не удалось скопировать"))}
+ else if(d.opt){const Q=QS[qi];if(Q.multi){const a=tmp[Q.k]||[];tmp[Q.k]=a.includes(d.opt)?a.filter(x=>x!=d.opt):[...a,d.opt];renderQuiz()}else{tmp[Q.k]=d.opt;renderQuiz();setTimeout(()=>{qi++;renderQuiz()},180)}}
+ else if(d.qnext!==undefined){qi++;renderQuiz()}
+ else if(d.qback!==undefined){qi--;renderQuiz()}
+ else if(d.restart!==undefined){qi=0;tmp={};renderQuiz()}
+ else if(d.disc){st.disc=st.disc||{};if(st.disc[d.disc]){delete st.disc[d.disc];toast("Убрано из обсуждения")}else{st.disc[d.disc]=today();toast("Отложено на обсуждение")}save();const y=scrollY;openBook(d.disc);scrollTo(0,y);renderHome()}
+ else if(d.jump){P.follow=false;$(d.jump)?.scrollIntoView({behavior:"smooth"});e.preventDefault()}
+ else if(d.ptoggle!==undefined){P.follow=true;P.toggle()}
+ else if(d.pprev!==undefined)P.skip(-1);
+ else if(d.pnext!==undefined)P.skip(1);
+ else if(d.prate!==undefined)P.rate();
+ else if(d.pclose!==undefined)P.close();
+ else if(d.popen!==undefined){if(P.id)openBook(P.id)}
+ else if(d.export!==undefined){const c=exportCode(),ta=$("syncCode");ta.value=c;ta.select();navigator.clipboard?.writeText(c).then(()=>toast("Код скопирован"),()=>toast("Код в поле: скопируйте его вручную"))}
+ else if(d.import!==undefined){try{importCode($("syncCode").value);renderHome();renderLib();toast("Прогресс загружен")}catch(x){toast("Код не распознан")}}
+});
+$("q").addEventListener("input",renderLib);
+document.addEventListener("change",e=>{if(e.target.id=="vsel"){try{localStorage.setItem("sob-voice",e.target.value)}catch(x){}ttsFail=false;const id=P.id,i=P.i,on=P.on;if(id){P.stopAll();P.cache={};P.i=i;if(on)P.play();else P.ui()}toast("Голос: "+e.target.selectedOptions[0].text)}});
+document.addEventListener("click",e=>{const a=e.target.closest(".toc a");if(a){e.preventDefault();P.follow=false;$(a.dataset.jump)?.scrollIntoView({behavior:"smooth"})}},true);
+$("libSub").textContent=`${plural(B.length,"книга","книги","книг")}: нон-фикшн и классика, по 8–25 минут. Идеи, факты для разговора и вопрос, который стоит задать.`;
+renderHome();renderLib();
+if("serviceWorker" in navigator&&location.protocol=="https:"&&!/claudeusercontent|claude\.ai/.test(location.host)){try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
