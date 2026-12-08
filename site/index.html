@@ -280,7 +280,7 @@ function renderHome(){
  $("profileBox").insertAdjacentHTML("beforeend",`<div class="sync"><h3 style="font-size:17px;margin:22px 0 4px">Перенос на другое устройство</h3><p class="muted" style="margin:0;font-size:14px">Скопируйте код здесь и вставьте его на телефоне или ноутбуке: план, прочитанное и серия дней перенесутся.</p><textarea id="syncCode" aria-label="Код прогресса" placeholder="Вставьте код с другого устройства"></textarea><div class="row"><button class="btn alt" data-export>Скопировать мой код</button><button class="btn alt" data-import>Загрузить код</button></div></div>`);
  const ds=Object.keys(st.disc||{}).filter(id=>byId[id]);
  $("discBox").innerHTML=ds.length?`<ul class="dlist">${ds.map(id=>`<li><button data-open="${id}" style="background:none;border:0;padding:0;text-align:left"><b>${esc(byId[id].t)}</b></button><a href="${claudeLink(byId[id])}" target="_blank" rel="noopener">Обсудить с ИИ</a></li>`).join("")}</ul>`:`<div class="empty" style="padding:16px"><p class="muted" style="margin:0">Откладывайте сюда книги, которые хочется разобрать: кнопка «Отложить на обсуждение» есть на странице каждой книги.</p></div>`;
- $("profileBox").insertAdjacentHTML("beforeend",`<h3 style="font-size:17px;margin:22px 0 4px">Голос диктора</h3><p class="muted" style="margin:0;font-size:14px">Полные выжимки озвучены заранее, с проверенными ударениями: Ирина и Дмитрий (для остальных голосов играет запись Ирины). Короткие карточки озвучиваются нейроголосом прямо на телефоне.</p><select class="vsel" id="vsel" aria-label="Голос диктора">${VOICES.map(([v,n])=>`<option value="${v}" ${getVoice()==v?"selected":""}>${n}</option>`).join("")}</select>`);
+ $("profileBox").insertAdjacentHTML("beforeend",`<h3 style="font-size:17px;margin:22px 0 4px">Голос диктора</h3><p class="muted" style="margin:0;font-size:14px">Книги озвучены заранее голосом Ксении (Silero), как аудиокнига. Голос ниже используется, только если записи для книги ещё нет.</p><select class="vsel" id="vsel" aria-label="Голос диктора">${VOICES.map(([v,n])=>`<option value="${v}" ${getVoice()==v?"selected":""}>${n}</option>`).join("")}</select>`);
  const s=streak();$("streak").textContent=plural(s,"день","дня","дней")+" подряд";
 }
 
@@ -334,7 +334,8 @@ const VOICES=[["ru_RU-irina-medium","Ирина (нейро)"],["ru_RU-dmitri-me
 const getVoice=()=>{try{return localStorage.getItem("sob-voice")||VOICES[0][0]}catch(e){return VOICES[0][0]}};
 let ttsMod=null,ttsFail=false;
 const AUD=window.AUDIO||{};
-const studioFor=b=>{const a=AUD[b.id];if(!a)return null;const k=(getVoice().match(/ru_RU-(\w+)-/)||[])[1];return a[k]?k:(a.irina?"irina":Object.keys(a)[0])};
+const studioFor=b=>AUD[b.id]&&AUD[b.id].xenia&&b.f?"xenia":null;
+const cardFor=b=>AUD[b.id]&&AUD[b.id].card?[["sp-h","",`audio/${b.id}/xenia/card.mp3`,AUD[b.id].card]]:null;
 const loadTTS=async()=>{if(!ttsMod)ttsMod=await import("https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm");return ttsMod};
 const AU=new Audio();AU.preload="auto";try{AU.preservesPitch=true}catch(e){}
 const RATES=[1,1.15,1.3,1.5,1.75,2,0.85];
@@ -343,7 +344,8 @@ const P={id:null,ch:[],i:0,on:false,r:+(localStorage.getItem("sob-rate")||1)||1,
  start(id){const b=byId[id];
   if(this.id==id&&this.ch.length){this.toggle();return}
   this.stopAll();const lit=b.c=="lit",ch=[],sv=studioFor(b);
-  if(sv&&b.f){b.f.forEach(([h],i)=>ch.push([`sp-f${i}h`,h,`audio/${b.id}/${sv}/${String(i).padStart(2,"0")}.mp3`,AUD[b.id][sv][i]]));this.ch=ch;this.cache={};this.id=id;this.i=0;this.play();return}
+  const cd=cardFor(b);
+  if(sv||(!b.f&&cd)){if(sv)b.f.forEach(([h],i)=>ch.push([`sp-f${i}h`,h,`audio/${b.id}/${sv}/${String(i).padStart(2,"0")}.mp3`,AUD[b.id][sv][i]]));if(cd)ch.push(...cd);this.ch=ch;this.cache={};this.id=id;this.i=0;this.play();return}
   const add=(el,t)=>chunkText(t).forEach(x=>ch.push([el,x]));
   add("sp-h",b.t+". "+b.a+". "+b.h);
   if(b.f)b.f.forEach(([h,ps],i)=>{add(`sp-f${i}h`,h+".");ps.forEach((p,j)=>add(`sp-f${i}-${j}`,p))});

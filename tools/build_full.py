@@ -7,10 +7,15 @@ out = "window.FULL=" + json.dumps(data, ensure_ascii=False) + ";\n"
 (root/"site/full.js").write_text(out, encoding="utf-8")
 print("full.js:", ", ".join(data), f"({len(out)} bytes)")
 
-# Индекс студийной озвучки: window.AUDIO = {book: {voice: [длительности разделов, сек]}}
+# Индекс озвучки: window.AUDIO = {книга: {"xenia": [длительности разделов, сек], "card": сек}}
 audio = {}
-for idx in sorted((root/"site/audio").glob("*/*/index.json")):
-    book, voice = idx.parent.parent.name, idx.parent.name
-    audio.setdefault(book, {})[voice] = [x["s"] for x in json.load(open(idx, encoding="utf-8"))]
+for d in sorted((root/"site/audio").glob("*/xenia")):
+    e = {}
+    if (d/"index.json").exists():
+        e["xenia"] = [x["s"] for x in json.load(open(d/"index.json", encoding="utf-8"))]
+    if (d/"card.json").exists():
+        e["card"] = json.load(open(d/"card.json"))["s"]
+    if e:
+        audio[d.parent.name] = e
 (root/"site/audio.js").write_text("window.AUDIO=" + json.dumps(audio) + ";\n", encoding="utf-8")
-print("audio.js:", {b: list(v) for b, v in audio.items()})
+print("audio.js:", len(audio), "книг")

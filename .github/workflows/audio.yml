@@ -4,7 +4,7 @@ name: Озвучка выжимок
 on:
   push:
     branches: [main]
-    paths: ["content/full/**", "tools/render_audio.py", ".github/workflows/audio.yml"]
+    paths: ["content/full/**", "site/books.js", "tools/render_audio.py", ".github/workflows/audio.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -19,26 +19,21 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/cache@v4
         with:
-          path: ../tts
-          key: piper-ru-voices-v1
-      - name: Голоса Piper
-        run: |
-          mkdir -p ../tts && cd ../tts
-          for v in irina dmitri; do
-            [ -f vits-piper-ru_RU-$v-medium/ru_RU-$v-medium.onnx ] || \
-              curl -sSL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ru_RU-$v-medium.tar.bz2 | tar xj --wildcards '*.onnx' '*.onnx.json'
-          done
+          path: ~/.cache/torch
+          key: silero-ru-v5
       - name: Зависимости
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -q piper-tts==1.9.0 silero-stress==1.5 num2words
+          pip install -q numpy omegaconf num2words
       - name: Озвучка
-        run: python tools/render_audio.py --models ../tts
+        run: python tools/render_audio.py
       - name: Коммит аудио
         run: |
           python tools/build_full.py
           git config user.name "audio-bot"
           git config user.email "audio-bot@users.noreply.github.com"
-          git add site/audio site/audio.js
-          git diff --cached --quiet || (git commit -m "Озвучка: обновлены MP3" && git push)
+          git add -A site/audio site/audio.js
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Озвучка: обновлены MP3"
+          git pull -q --rebase && git push
