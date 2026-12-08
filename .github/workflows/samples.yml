@@ -1,0 +1,31 @@
+# Пробные записи голосов (Edge, Silero, Piper) → site/samples/. Запуск вручную или при изменении tools/samples.py.
+name: Пробы голосов
+on:
+  push:
+    branches: [main]
+    paths: ["tools/samples.py", ".github/workflows/samples.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: audio
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Зависимости
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q edge-tts soundfile numpy omegaconf num2words silero-stress==1.5 piper-tts==1.9.0
+      - name: Пробы
+        run: python tools/samples.py
+      - name: Коммит
+        run: |
+          git config user.name "audio-bot"
+          git config user.email "audio-bot@users.noreply.github.com"
+          git pull -q --rebase
+          git add site/samples
+          git diff --cached --quiet || (git commit -m "Пробы голосов" && git push)
