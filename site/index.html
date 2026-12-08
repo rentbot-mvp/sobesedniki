@@ -221,6 +221,7 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}
 
 <script src="books.js"></script>
 <script src="full.js"></script>
+<script src="audio.js"></script>
 <script>
 {
 const CATS={com:["Общение","#7b1e3a"],mind:["Мышление","#2a4bd7"],hist:["История","#a4540e"],sci:["Наука","#0d6c78"],money:["Деньги и экономика","#3d3a8f"],phil:["Философия","#4b4448"],art:["Искусство","#b02f69"],tech:["Технологии","#1f2b45"],lit:["Классика","#5a2d82"]};
@@ -279,7 +280,7 @@ function renderHome(){
  $("profileBox").insertAdjacentHTML("beforeend",`<div class="sync"><h3 style="font-size:17px;margin:22px 0 4px">Перенос на другое устройство</h3><p class="muted" style="margin:0;font-size:14px">Скопируйте код здесь и вставьте его на телефоне или ноутбуке: план, прочитанное и серия дней перенесутся.</p><textarea id="syncCode" aria-label="Код прогресса" placeholder="Вставьте код с другого устройства"></textarea><div class="row"><button class="btn alt" data-export>Скопировать мой код</button><button class="btn alt" data-import>Загрузить код</button></div></div>`);
  const ds=Object.keys(st.disc||{}).filter(id=>byId[id]);
  $("discBox").innerHTML=ds.length?`<ul class="dlist">${ds.map(id=>`<li><button data-open="${id}" style="background:none;border:0;padding:0;text-align:left"><b>${esc(byId[id].t)}</b></button><a href="${claudeLink(byId[id])}" target="_blank" rel="noopener">Обсудить с ИИ</a></li>`).join("")}</ul>`:`<div class="empty" style="padding:16px"><p class="muted" style="margin:0">Откладывайте сюда книги, которые хочется разобрать: кнопка «Отложить на обсуждение» есть на странице каждой книги.</p></div>`;
- $("profileBox").insertAdjacentHTML("beforeend",`<h3 style="font-size:17px;margin:22px 0 4px">Голос диктора</h3><p class="muted" style="margin:0;font-size:14px">Нейроголоса работают прямо на телефоне. При первом запуске голос загружается один раз (около 60 МБ), дальше работает без интернета.</p><select class="vsel" id="vsel" aria-label="Голос диктора">${VOICES.map(([v,n])=>`<option value="${v}" ${getVoice()==v?"selected":""}>${n}</option>`).join("")}</select>`);
+ $("profileBox").insertAdjacentHTML("beforeend",`<h3 style="font-size:17px;margin:22px 0 4px">Голос диктора</h3><p class="muted" style="margin:0;font-size:14px">Полные выжимки озвучены заранее, с проверенными ударениями: Ирина и Дмитрий (для остальных голосов играет запись Ирины). Короткие карточки озвучиваются нейроголосом прямо на телефоне.</p><select class="vsel" id="vsel" aria-label="Голос диктора">${VOICES.map(([v,n])=>`<option value="${v}" ${getVoice()==v?"selected":""}>${n}</option>`).join("")}</select>`);
  const s=streak();$("streak").textContent=plural(s,"день","дня","дней")+" подряд";
 }
 
@@ -332,6 +333,8 @@ try{pickVoice();S.onvoiceschanged=pickVoice}catch(e){}
 const VOICES=[["ru_RU-irina-medium","Ирина (нейро)"],["ru_RU-dmitri-medium","Дмитрий (нейро)"],["ru_RU-denis-medium","Денис (нейро)"],["ru_RU-ruslan-medium","Руслан (нейро)"],["system","Голос устройства"]];
 const getVoice=()=>{try{return localStorage.getItem("sob-voice")||VOICES[0][0]}catch(e){return VOICES[0][0]}};
 let ttsMod=null,ttsFail=false;
+const AUD=window.AUDIO||{};
+const studioFor=b=>{const a=AUD[b.id];if(!a)return null;const k=(getVoice().match(/ru_RU-(\w+)-/)||[])[1];return a[k]?k:(a.irina?"irina":Object.keys(a)[0])};
 const loadTTS=async()=>{if(!ttsMod)ttsMod=await import("https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/+esm");return ttsMod};
 const AU=new Audio();AU.preload="auto";try{AU.preservesPitch=true}catch(e){}
 const RATES=[1,1.15,1.3,1.5,1.75,2,0.85];
@@ -339,7 +342,8 @@ const chunkText=t=>{const out=[];let cur="";for(const s of t.match(/[^.!?…]+[.
 const P={id:null,ch:[],i:0,on:false,r:+(localStorage.getItem("sob-rate")||1)||1,gen:0,cache:{},queue:Promise.resolve(),status:"",
  start(id){const b=byId[id];
   if(this.id==id&&this.ch.length){this.toggle();return}
-  this.stopAll();const lit=b.c=="lit",ch=[];
+  this.stopAll();const lit=b.c=="lit",ch=[],sv=studioFor(b);
+  if(sv&&b.f){b.f.forEach(([h],i)=>ch.push([`sp-f${i}h`,h,`audio/${b.id}/${sv}/${String(i).padStart(2,"0")}.mp3`,AUD[b.id][sv][i]]));this.ch=ch;this.cache={};this.id=id;this.i=0;this.play();return}
   const add=(el,t)=>chunkText(t).forEach(x=>ch.push([el,x]));
   add("sp-h",b.t+". "+b.a+". "+b.h);
   if(b.f)b.f.forEach(([h,ps],i)=>{add(`sp-f${i}h`,h+".");ps.forEach((p,j)=>add(`sp-f${i}-${j}`,p))});
@@ -355,6 +359,10 @@ const P={id:null,ch:[],i:0,on:false,r:+(localStorage.getItem("sob-rate")||1)||1,
  async play(){this.on=true;this.gen++;const g=this.gen;try{S.cancel()}catch(e){}AU.pause();
   if(this.i>=this.ch.length){this.on=false;this.i=0;this.ui();toast("Выжимка дослушана");return}
   this.ui();
+  if(this.ch[this.i][2]){try{AU.src=this.ch[this.i][2];AU.playbackRate=this.r;AU.onended=()=>{if(g!=this.gen)return;this.i++;this.play()};
+    const nx=this.ch[this.i+1];if(nx&&nx[2]&&!this.cache[nx[2]]){this.cache[nx[2]]=1;fetch(nx[2]).catch(()=>{})}
+    await AU.play();this.status="";this.ui();this.media()}catch(e){if(g!=this.gen)return;console.warn(e);this.on=false;this.ui();toast("Не удалось загрузить аудио, проверьте интернет")}
+   return}
   if(this.neuro()){
    try{if(!this.cache[this.i]){this.status=this.status||"Готовлю голос…";this.ui()}
     const url=await this.synth(this.i);if(g!=this.gen)return;
@@ -378,7 +386,7 @@ const P={id:null,ch:[],i:0,on:false,r:+(localStorage.getItem("sob-rate")||1)||1,
  mark(){document.querySelectorAll(".speaking").forEach(e=>e.classList.remove("speaking"));if(this.id&&this.ch[this.i]){const e=$(this.ch[this.i][0]);if(e&&$("v-book").classList.contains("on")&&document.querySelector(`[data-done="${this.id}"]`)){e.classList.add("speaking");if(this.on&&this.follow){const r=e.getBoundingClientRect();if(r.top<70||r.bottom>innerHeight-170)e.scrollIntoView({block:"center",behavior:"smooth"})}}}},
  follow:true,
  ui(){const has=!!this.id;$("player").classList.toggle("on",has);document.body.classList.toggle("playing",has);if(!has){this.mark();return}
-  const b=byId[this.id],left=Math.round(this.ch.slice(this.i).reduce((s,c)=>s+c[1].split(/\s+/).length,0)/WPM/this.r);
+  const b=byId[this.id],cur=this.ch[this.i],left=Math.max(1,Math.round(cur&&cur[2]?(this.ch.slice(this.i).reduce((s,c)=>s+c[3],0)-(AU.currentTime||0))/60/this.r:this.ch.slice(this.i).reduce((s,c)=>s+c[1].split(/\s+/).length,0)/WPM/this.r));
   $("pTitle").textContent=b.t;$("pSub").textContent=this.status||`${this.on?"Слушаете":"Пауза"} · осталось ≈ ${left} мин`;
   $("pToggle").textContent=this.on?"❚❚":"▶";$("pToggle").setAttribute("aria-label",this.on?"Пауза":"Слушать");$("pRate").textContent=String(this.r).replace(".",",")+"×";
   $("pBar").style.width=(this.i/this.ch.length*100)+"%";
@@ -415,7 +423,7 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
  else if(d.import!==undefined){try{importCode($("syncCode").value);renderHome();renderLib();toast("Прогресс загружен")}catch(x){toast("Код не распознан")}}
 });
 $("q").addEventListener("input",renderLib);
-document.addEventListener("change",e=>{if(e.target.id=="vsel"){try{localStorage.setItem("sob-voice",e.target.value)}catch(x){}ttsFail=false;const id=P.id,i=P.i,on=P.on;if(id){P.stopAll();P.cache={};P.i=i;if(on)P.play();else P.ui()}toast("Голос: "+e.target.selectedOptions[0].text)}});
+document.addEventListener("change",e=>{if(e.target.id=="vsel"){try{localStorage.setItem("sob-voice",e.target.value)}catch(x){}ttsFail=false;const id=P.id,i=P.i,on=P.on;if(id){P.close();P.start(id);P.i=Math.min(i,P.ch.length-1);if(on)P.play();else P.pause()}toast("Голос: "+e.target.selectedOptions[0].text)}});
 document.addEventListener("click",e=>{const a=e.target.closest(".toc a");if(a){e.preventDefault();P.follow=false;$(a.dataset.jump)?.scrollIntoView({behavior:"smooth"})}},true);
 $("libSub").textContent=`${plural(B.length,"книга","книги","книг")}: нон-фикшн и классика, по 8–25 минут. Идеи, факты для разговора и вопрос, который стоит задать.`;
 renderHome();renderLib();
